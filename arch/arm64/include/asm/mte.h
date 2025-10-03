@@ -231,17 +231,20 @@ static inline void mte_disable_tco_entry(struct task_struct *task)
 
 	/*
 	 * Re-enable tag checking (TCO set on exception entry). This is only
-	 * necessary if MTE is enabled in either the kernel or the userspace
-	 * task in synchronous or asymmetric mode (SCTLR_EL1.TCF0 bit 0 is set
-	 * for both). With MTE disabled in the kernel and disabled or
-	 * asynchronous in userspace, tag check faults (including in uaccesses)
-	 * are not reported, therefore there is no need to re-enable checking.
-	 * This is beneficial on microarchitectures where re-enabling TCO is
-	 * expensive.
+	 * necessary at this point if MTE is enabled in the kernel.
+	 *
+	 * Later on (in user_access_begin) we may also enable
+	 * tag-checking (by disabling TCO) if MTE is enabled in
+	 * userspace.
+	 *
+	 * With MTE disabled in the kernel and disabled or asynchronous
+	 * in userspace, tag check faults (including in uaccesses) are
+	 * not reported, therefore there is no need to re-enable
+	 * checking.  This is beneficial on microarchitectures where
+	 * re-enabling TCO is expensive.
 	 */
-	if (kasan_hw_tags_enabled() ||
-	    (task->thread.sctlr_user & (1UL << SCTLR_EL1_TCF0_SHIFT)))
-		asm volatile(SET_PSTATE_TCO(0));
+	if (kasan_hw_tags_enabled())
+               asm volatile(SET_PSTATE_TCO(0));
 }
 
 #ifdef CONFIG_KASAN_HW_TAGS

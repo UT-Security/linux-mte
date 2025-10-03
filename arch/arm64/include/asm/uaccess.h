@@ -417,11 +417,26 @@ static __must_check __always_inline bool user_access_begin(const void __user *pt
 {
 	if (unlikely(!access_ok(ptr,len)))
 		return 0;
+
+	/* Re-enable tag checking if MTE is enabled in the userspace
+	 * task in synchronous or asymmetric mode (SCTLR_EL1.TCF0 bit
+	 * 0 is set for both).
+	 */
+	if (!kasan_hw_tags_enabled() &&
+	    (current->thread.sctlr_user & (1UL << SCTLR_EL1_TCF0_SHIFT)))
+		asm volatile(SET_PSTATE_TCO(0));
 	uaccess_ttbr0_enable();
 	return 1;
 }
+
+static __always_inline void user_access_end(void)
+{
+	/* Disable tag checking. */
+	asm volatile(SET_PSTATE_TCO(1));
+	uaccess_ttbr0_disable();
+}
 #define user_access_begin(a,b)	user_access_begin(a,b)
-#define user_access_end()	uaccess_ttbr0_disable()
+#define user_access_end()	user_access_end()
 #define unsafe_put_user(x, ptr, label) \
 	__raw_put_mem("sttr", x, uaccess_mask_ptr(ptr), label, U)
 #define unsafe_get_user(x, ptr, label) \
