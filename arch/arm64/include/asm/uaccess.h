@@ -427,8 +427,7 @@ static __must_check __always_inline bool user_access_begin(const void __user *pt
 	 * already be disabled. In turn, the TCF0 bits will control
 	 * whether user-space tag checking happens .
 	 */
-	if (!kasan_hw_tags_enabled() &&
-	    (current->thread.sctlr_user & (1UL << SCTLR_EL1_TCF0_SHIFT)))
+	if (!kasan_hw_tags_enabled() && user_uses_tagcheck())
 		asm volatile(SET_PSTATE_TCO(0));
 	uaccess_ttbr0_enable();
 	return 1;
@@ -443,8 +442,7 @@ static __always_inline void user_access_end(void)
 	 * already has (which would needlessly introduce a pipeline flush
 	 * and could impact performance).
 	 */
-	if (!kasan_hw_tags_enabled() &&
-	    (current->thread.sctlr_user & (1UL << SCTLR_EL1_TCF0_SHIFT)))
+	if (!kasan_hw_tags_enabled() && user_uses_tagcheck())
 		asm volatile(SET_PSTATE_TCO(1));
 	uaccess_ttbr0_disable();
 }
