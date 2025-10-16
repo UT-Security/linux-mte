@@ -224,7 +224,24 @@ static inline bool folio_try_hugetlb_mte_tagging(struct folio *folio)
 }
 #endif
 
-static inline void mte_disable_tco_entry(struct task_struct *task)
+static inline bool user_uses_tagcheck(void)
+{
+	/*
+	 * Even though a user task may enter the kernel after setting TCO == 1,
+	 * the kernel ignores the userspace's PSTATE.TCO.
+	 */
+	return (current->thread.sctlr_user & (1UL << SCTLR_EL1_TCF0_SHIFT));
+}
+
+static inline void __set_kernel_mte_policy(void)
+{
+	if (kasan_hw_tags_enabled())
+		mte_disable_tco();
+	else
+		mte_enable_tco();
+}
+
+static inline void set_kernel_mte_policy(struct task_struct *task)
 {
 	if (!system_supports_mte())
 		return;
@@ -243,8 +260,7 @@ static inline void mte_disable_tco_entry(struct task_struct *task)
 	 * checking.  This is beneficial on microarchitectures where
 	 * re-enabling TCO is expensive.
 	 */
-	if (kasan_hw_tags_enabled())
-               asm volatile(SET_PSTATE_TCO(0));
+	__set_kernel_mte_policy();
 }
 
 #ifdef CONFIG_KASAN_HW_TAGS

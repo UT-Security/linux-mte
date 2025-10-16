@@ -422,17 +422,18 @@ static __must_check __always_inline bool user_access_begin(const void __user *pt
 	 * task in synchronous or asymmetric mode (SCTLR_EL1.TCF0 bit
 	 * 0 is set for both).
 	 */
-	if (!kasan_hw_tags_enabled() &&
-	    (current->thread.sctlr_user & (1UL << SCTLR_EL1_TCF0_SHIFT)))
-		asm volatile(SET_PSTATE_TCO(0));
+	if (!kasan_hw_tags_enabled() && user_uses_tagcheck())
+		mte_enable_tco();
 	uaccess_ttbr0_enable();
 	return 1;
 }
 
 static __always_inline void user_access_end(void)
 {
-	/* Disable tag checking. */
-	asm volatile(SET_PSTATE_TCO(1));
+	/* user_access_begin() may have temporarily altered the MTE policy for safe
+	 * user-space memory access. Restore the original kernel policy now.
+	 */
+	__set_kernel_mte_policy();
 	uaccess_ttbr0_disable();
 }
 #define user_access_begin(a,b)	user_access_begin(a,b)
