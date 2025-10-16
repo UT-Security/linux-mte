@@ -136,7 +136,11 @@ static inline void __uaccess_enable_hw_pan(void)
 
 static inline void uaccess_disable_privileged(void)
 {
-	mte_disable_tco();
+	/*
+	 * uaccess_enable_privileged() may have temporarily altered the MTE policy for safe
+	 * user-space memory access. Restore the original kernel policy now.
+	 */
+	__set_kernel_mte_policy();
 
 	if (uaccess_ttbr0_disable())
 		return;
@@ -146,6 +150,15 @@ static inline void uaccess_disable_privileged(void)
 
 static inline void uaccess_enable_privileged(void)
 {
+	/*
+	 * Disable MTE tag checking before accessing user memory.
+	 *
+	 * This is required for KASAN-enabled kernels, which check all memory accesses
+	 * and would otherwise fault when touching memory from a non-MTE-aware task.
+	 *
+	 * In contrast, a kernel without KASAN does not check user memory tags by
+	 * default and would need the SCTLR_EL1.TCF bit set to enable that behavior.
+	 */
 	mte_enable_tco();
 
 	if (uaccess_ttbr0_enable())
